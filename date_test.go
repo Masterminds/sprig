@@ -38,6 +38,24 @@ func TestToDate(t *testing.T) {
 	}
 }
 
+func TestToDuration(t *testing.T) {
+	if err := runt(`{{ (toDuration "3m").Milliseconds }}`, "180000"); err != nil {
+		t.Error(err)
+	}
+	if err := runt(`{{ (toDuration "invalid").Milliseconds }}`, "0"); err != nil {
+		t.Error(err)
+	}
+}
+
+func TestMustToDuration(t *testing.T) {
+	if err := runt(`{{ (mustToDuration "-1.5s").Milliseconds }}`, "-1500"); err != nil {
+		t.Error(err)
+	}
+	if err := runt(`{{ mustToDuration "invalid" }}`, ""); err == nil {
+		t.Error("expected invalid duration to fail template execution")
+	}
+}
+
 func TestUnixEpoch(t *testing.T) {
 	tm, err := time.Parse("02 Jan 06 15:04:05 MST", "13 Jun 19 20:39:39 GMT")
 	if err != nil {

@@ -110,8 +110,10 @@ var genericMap = map[string]interface{}{
 	"must_date_modify": mustDateModify,
 	"mustDateModify":   mustDateModify,
 	"mustToDate":       mustToDate,
+	"mustToDuration":   time.ParseDuration,
 	"now":              time.Now,
 	"toDate":           toDate,
+	"toDuration":       toDuration,
 	"unixEpoch":        unixEpoch,
 
 	// Strings

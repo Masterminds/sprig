@@ -94,6 +94,11 @@ func duration(sec interface{}) string {
 	return (time.Duration(n) * time.Second).String()
 }
 
+func toDuration(s string) time.Duration {
+	d, _ := time.ParseDuration(s)
+	return d
+}
+
 func durationRound(duration interface{}) string {
 	var d time.Duration
 	switch duration := duration.(type) {

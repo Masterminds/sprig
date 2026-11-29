@@ -57,6 +57,18 @@ This returns 1m35s
 duration "95"
 ```
 
+## toDuration, mustToDuration
+
+`toDuration` parses a Go duration string such as `"3m"` or `"-1.5s"` and
+returns a `time.Duration`. Use its methods to convert it to the unit you need.
+
+```text
+(toDuration "3m").Milliseconds
+```
+
+The example returns `180000`. For invalid input, `toDuration` returns a
+zero duration and `mustToDuration` returns an error to the template engine.
+
 ## durationRound
 
 Rounds a given duration to the most significant unit. Strings and `time.Duration`
