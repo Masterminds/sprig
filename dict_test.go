@@ -296,15 +296,33 @@ func TestMustDeepCopy(t *testing.T) {
 
 func TestDig(t *testing.T) {
 	tests := map[string]string{
-		`{{- $d := dict "a" (dict "b" (dict "c" 1)) }}{{ dig "a" "b" "c" "" $d }}`:  "1",
-		`{{- $d := dict "a" (dict "b" (dict "c" 1)) }}{{ dig "a" "b" "z" "2" $d }}`: "2",
-		`{{ dict "a" 1 | dig "a" "" }}`:                                             "1",
-		`{{ dict "a" 1 | dig "z" "2" }}`:                                            "2",
+		`{{- $d := dict "a" (dict "b" (dict "c" 1)) }}{{ dig "a" "b" "c" "" $d }}`:     "1",
+		`{{- $d := dict "a" (dict "b" (dict "c" 1)) }}{{ dig "a" "b" "z" "2" $d }}`:    "2",
+		`{{ dict "a" 1 | dig "a" "" }}`:                                                "1",
+		`{{ dict "a" 1 | dig "z" "2" }}`:                                               "2",
+		`{{ $path := list "a" "b" }}{{ dig $path "missing" (dict "a" (dict "b" 1)) }}`: "1",
+		`{{ dict "a" (dict) | dig (list "a" "b") "missing" }}`:                         "missing",
+		`{{ dict "a" (dict "b" 0) | dig (splitList "." "a.b") "missing" }}`:            "0",
+		`{{ dict "a.b" 1 | dig (list "a.b") "missing" }}`:                              "1",
+		`{{ dict "a.b" 1 | dig "a.b" "missing" }}`:                                     "1",
 	}
 
 	for tpl, expect := range tests {
 		if err := runt(tpl, expect); err != nil {
 			t.Error(err)
 		}
+	}
+}
+
+func TestDigInvalidPath(t *testing.T) {
+	tests := map[string]string{
+		`{{ dict | dig (list) "missing" }}`:                    "dig path must contain at least one key",
+		`{{ dict | dig (regexFindAll "z" "a" -1) "missing" }}`: "dig path must contain at least one key",
+		`{{ dict | dig (list "a" 1) "missing" }}`:              "dig key 2 must be a string, got int",
+		`{{ dict | dig "a" (list "b") "missing" }}`:            "dig key 2 must be a string",
+	}
+	for tpl, message := range tests {
+		_, err := runRaw(tpl, nil)
+		assert.ErrorContains(t, err, message, "%s", tpl)
 	}
 }

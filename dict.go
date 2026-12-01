@@ -1,6 +1,8 @@
 package sprig
 
 import (
+	"fmt"
+
 	"dario.cat/mergo"
 	"github.com/mitchellh/copystructure"
 )
@@ -153,15 +155,32 @@ func dig(ps ...interface{}) (interface{}, error) {
 	}
 	dict := ps[len(ps)-1].(map[string]interface{})
 	def := ps[len(ps)-2]
-	ks := make([]string, len(ps)-2)
-	for i := 0; i < len(ks); i++ {
-		ks[i] = ps[i].(string)
+	keyArgs := ps[:len(ps)-2]
+	if len(keyArgs) == 1 {
+		switch path := keyArgs[0].(type) {
+		case []string:
+			return digFromDict(dict, def, path)
+		case []interface{}:
+			keyArgs = path
+		}
+	}
+
+	ks := make([]string, len(keyArgs))
+	for i, arg := range keyArgs {
+		key, ok := arg.(string)
+		if !ok {
+			return nil, fmt.Errorf("dig key %d must be a string, got %T", i+1, arg)
+		}
+		ks[i] = key
 	}
 
 	return digFromDict(dict, def, ks)
 }
 
 func digFromDict(dict map[string]interface{}, d interface{}, ks []string) (interface{}, error) {
+	if len(ks) == 0 {
+		return nil, fmt.Errorf("dig path must contain at least one key")
+	}
 	k, ns := ks[0], ks[1:len(ks)]
 	step, has := dict[k]
 	if !has {
