@@ -90,9 +90,8 @@ matching key out of a collection of dictionaries.
 
 ## dig
 
-The `dig` function traverses a nested set of dicts, selecting keys from a list
-of values. It returns a default value if any of the keys are not found at the
-associated dict.
+The `dig` function follows a path of string keys through nested dicts. It
+returns the supplied default value when a key is missing.
 
 ```
 dig "user" "role" "humanName" "guest" $dict
@@ -112,14 +111,23 @@ Given a dict structured like
 the above would return `"curator"`. If the dict lacked even a `user` field,
 the result would be `"guest"`.
 
-Dig can be very useful in cases where you'd like to avoid guard clauses,
-especially since Go's template package's `and` doesn't shortcut. For instance
-`and a.maybeNil a.maybeNil.iNeedThis` will always evaluate
-`a.maybeNil.iNeedThis`, and panic if `a` lacks a `maybeNil` field.)
+You can also pass the entire path as one argument. This is useful when the
+path is built in a template or supplied as data.
 
-`dig` accepts its dict argument last in order to support pipelining. For instance:
+```
+$path := list "user" "role" "humanName"
+dig $path "guest" $dict
+```
+
+`dig` also accepts string slices, such as the result of `splitList`. A path
+must contain at least one key, and each key must be a string. Every
+intermediate value along the path must be a dict.
+
+`dig` takes the dict as its last argument, so both forms work in a pipeline.
+
 ```
 merge a b c | dig "one" "two" "three" "<missing>"
+$dict | dig $path "guest"
 ```
 
 ## merge, mustMerge
