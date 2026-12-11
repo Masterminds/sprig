@@ -331,6 +331,7 @@ var genericMap = map[string]interface{}{
 	"mustWithout": mustWithout,
 	"has":         has,
 	"mustHas":     mustHas,
+	"indexOr":     indexOr,
 	"slice":       slice,
 	"mustSlice":   mustSlice,
 	"concat":      concat,

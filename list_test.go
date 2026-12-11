@@ -20,6 +20,29 @@ func TestList(t *testing.T) {
 	}
 }
 
+func TestIndexOr(t *testing.T) {
+	tests := []struct {
+		tpl  string
+		want string
+		data interface{}
+	}{
+		{`{{ list "a" "b" | indexOr "missing" 1 }}`, "b", nil},
+		{`{{ indexOr "missing" 2 (list "a" "b") }}`, "missing", nil},
+		{`{{ indexOr "missing" -1 (list "a") }}`, "missing", nil},
+		{`{{ indexOr 42 0 (list) }}`, "42", nil},
+		{`{{ indexOr "missing" 0 . }}`, "value", [1]string{"value"}},
+		{`{{ indexOr "missing" 0 . }}`, "missing", []string(nil)},
+		{`{{ indexOr "missing" 0 . }}`, "missing", nil},
+		{`{{ printf "%#v" (indexOr 42 0 .) }}`, "0", []int{0}},
+		{`{{ printf "%#v" (indexOr true 0 .) }}`, "false", []bool{false}},
+		{`{{ printf "%#v" (indexOr "missing" 0 .) }}`, "<nil>", []interface{}{nil}},
+	}
+	for _, tt := range tests {
+		assert.NoError(t, runtv(tt.tpl, tt.want, tt.data), "%s", tt.tpl)
+	}
+	assert.ErrorContains(t, runt(`{{ indexOr "missing" 0 (dict) }}`, ""), "indexOr expects a list")
+}
+
 func TestPush(t *testing.T) {
 	// Named `append` in the function map
 	tests := map[string]string{

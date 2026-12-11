@@ -155,6 +155,18 @@ $copy := compact $list
 `compact` panics if there is a problem and `mustCompact` returns an error to the
 template engine if there is a problem.
 
+## indexOr
+
+Use `indexOr DEFAULT INDEX LIST` to read a zero-based index without an
+out-of-range template error. It returns the default for a negative index, an
+index past the end, or a nil list. An existing element is returned as-is, even
+if it is empty or nil. The function accepts slices and arrays.
+
+```gotemplate
+{{ list "green" "blue" | indexOr "unknown" 0 }}  {{/* green */}}
+{{ list "green" "blue" | indexOr "unknown" 2 }}  {{/* unknown */}}
+```
+
 ## slice, mustSlice
 
 To get partial elements of a list, use `slice list [n] [m]`. It is
