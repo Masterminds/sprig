@@ -15,6 +15,21 @@ func list(v ...interface{}) []interface{} {
 	return v
 }
 
+func indexOr(fallback interface{}, index int, list interface{}) (interface{}, error) {
+	value := reflect.ValueOf(list)
+	switch value.Kind() {
+	case reflect.Invalid:
+		return fallback, nil
+	case reflect.Slice, reflect.Array:
+		if index < 0 || index >= value.Len() {
+			return fallback, nil
+		}
+		return value.Index(index).Interface(), nil
+	default:
+		return nil, fmt.Errorf("indexOr expects a list, got %T", list)
+	}
+}
+
 func push(list interface{}, v interface{}) []interface{} {
 	l, err := mustPush(list, v)
 	if err != nil {
