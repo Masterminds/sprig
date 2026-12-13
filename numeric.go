@@ -116,11 +116,15 @@ func round(a interface{}, p int, rOpt ...float64) float64 {
 	pow := math.Pow(10, places)
 	digit := pow * val
 	_, div := math.Modf(digit)
-	if div >= roundOn {
-		round = math.Ceil(digit)
+	// Round based on the magnitude of the fractional part so that negative
+	// values round symmetrically to their positive counterparts instead of
+	// always rounding towards negative infinity.
+	if math.Abs(div) >= roundOn {
+		round = math.Ceil(math.Abs(digit))
 	} else {
-		round = math.Floor(digit)
+		round = math.Floor(math.Abs(digit))
 	}
+	round = math.Copysign(round, digit)
 	return round / pow
 }
 

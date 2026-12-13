@@ -298,6 +298,16 @@ func TestRound(t *testing.T) {
 	assert.Equal(t, 123.0, round(123.49999999, 0))
 	assert.Equal(t, 123.23, round(123.2329999, 2, .3))
 	assert.Equal(t, 123.24, round(123.233, 2, .3))
+
+	// Negative values must round symmetrically to their positive
+	// counterparts rather than always towards negative infinity.
+	assert.Equal(t, -2.0, round(-2.4, 0))
+	assert.Equal(t, -3.0, round(-2.6, 0))
+	assert.Equal(t, 0.0, round(-0.4, 0))
+	assert.Equal(t, -1.0, round(-0.6, 0))
+	assert.Equal(t, -123.0, round(-123.49999999, 0))
+	assert.Equal(t, -124.0, round(-123.500001, 0))
+	assert.Equal(t, -123.556, round(-123.5555, 3))
 }
 
 func TestRandomInt(t *testing.T) {
