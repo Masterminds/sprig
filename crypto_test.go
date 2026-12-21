@@ -1,6 +1,8 @@
 package sprig
 
 import (
+	"crypto/aes"
+	"crypto/cipher"
 	"crypto/x509"
 	"encoding/base64"
 	"encoding/pem"
@@ -438,5 +440,38 @@ func TestEncryptDecryptAES(t *testing.T) {
 	tpl := `{{"plaintext" | encryptAES "secretkey" | decryptAES "secretkey"}}`
 	if err := runt(tpl, "plaintext"); err != nil {
 		t.Error(err)
+	}
+}
+
+func TestDecryptAESRejectsMalformedCiphertext(t *testing.T) {
+	// Craft a ciphertext whose decrypted block ends in an invalid
+	// PKCS#7 padding byte, using the same zero-padded key derivation.
+	key := make([]byte, 32)
+	copy(key, []byte("secretkey"))
+	block, err := aes.NewCipher(key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	plain := make([]byte, aes.BlockSize)
+	for i := range plain {
+		plain[i] = 'a'
+	}
+	plain[aes.BlockSize-1] = 0 // padding length 0 is never valid
+	crafted := make([]byte, 2*aes.BlockSize)
+	cipher.NewCBCEncrypter(block, crafted[:aes.BlockSize]).
+		CryptBlocks(crafted[aes.BlockSize:], plain)
+
+	cases := map[string][]byte{
+		"shorter than IV":   []byte("short"),
+		"IV only":           make([]byte, aes.BlockSize),
+		"not block aligned": make([]byte, aes.BlockSize+1),
+		"invalid padding":   crafted,
+	}
+	for name, raw := range cases {
+		t.Run(name, func(t *testing.T) {
+			if _, err := decryptAES("secretkey", base64.StdEncoding.EncodeToString(raw)); err == nil {
+				t.Errorf("expected error for %s, got nil", name)
+			}
+		})
 	}
 }

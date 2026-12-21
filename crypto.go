@@ -670,11 +670,25 @@ func decryptAES(password string, crypt64 string) (string, error) {
 		return "", err
 	}
 
+	if len(crypt) <= aes.BlockSize || len(crypt)%aes.BlockSize != 0 {
+		return "", fmt.Errorf("invalid ciphertext length")
+	}
+
 	iv := crypt[:aes.BlockSize]
 	crypt = crypt[aes.BlockSize:]
 	decrypted := make([]byte, len(crypt))
 	mode := cipher.NewCBCDecrypter(block, iv)
 	mode.CryptBlocks(decrypted, crypt)
 
-	return string(decrypted[:len(decrypted)-int(decrypted[len(decrypted)-1])]), nil
+	padding := int(decrypted[len(decrypted)-1])
+	if padding == 0 || padding > aes.BlockSize || padding > len(decrypted) {
+		return "", fmt.Errorf("invalid ciphertext padding")
+	}
+	for _, b := range decrypted[len(decrypted)-padding:] {
+		if int(b) != padding {
+			return "", fmt.Errorf("invalid ciphertext padding")
+		}
+	}
+
+	return string(decrypted[:len(decrypted)-padding]), nil
 }
