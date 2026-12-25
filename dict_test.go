@@ -308,3 +308,149 @@ func TestDig(t *testing.T) {
 		}
 	}
 }
+
+func TestDigCustomMapsAndNil(t *testing.T) {
+	type customValues map[string]interface{}
+	type customStringMap map[string]string
+	type customKey string
+
+	var nilValues customValues
+	var nilValuesPtr *customValues
+	var nilValuesPtrPtr **customValues
+	var nilStrMap map[string]string
+	ptrValues := &customValues{"k": "from-ptr"}
+	ptrToNilValues := &nilValues
+
+	data := customValues{
+		"Values": customValues{
+			"argo-cd": customValues{
+				"redis-ha": map[string]interface{}{
+					"enabled": true,
+				},
+			},
+			"nestedPtr":      ptrValues,
+			"nilPtr":         nilValuesPtr,
+			"nilPtrPtr":      nilValuesPtrPtr,
+			"ptrToNilValues": ptrToNilValues,
+			"nilMap":         nilValues,
+			"nilStrMap":      nilStrMap,
+			"nullSub":        nil,
+			"strMap":         map[string]string{"foo": "bar"},
+			"customStr":      customStringMap{"x": "y"},
+			"typedMaps": map[string]customValues{
+				"sub": {"inner": "found"},
+			},
+			"customKeyMap": map[customKey]interface{}{
+				"present": "ok",
+				"nullVal": nil,
+			},
+			"zeroVal":  0,
+			"falseVal": false,
+		},
+	}
+
+	tests := map[string]string{
+		`{{ dig "argo-cd" "redis-ha" "enabled" false .Values }}`:    "true",
+		`{{ dig "argo-cd" "missing" "fallback" .Values }}`:          "fallback",
+		`{{ .Values | dig "argo-cd" "redis-ha" "enabled" false }}`:  "true",
+		`{{ dig "Values" "argo-cd" "redis-ha" "enabled" false . }}`: "true",
+		`{{ dig "nestedPtr" "k" "fallback" .Values }}`:              "from-ptr",
+		`{{ dig "nilPtr" "k" "fallback" .Values }}`:                 "fallback",
+		`{{ dig "nilPtrPtr" "k" "fallback" .Values }}`:              "fallback",
+		`{{ dig "ptrToNilValues" "k" "fallback" .Values }}`:         "fallback",
+		`{{ dig "nilMap" "k" "fallback" .Values }}`:                 "fallback",
+		`{{ dig "nilStrMap" "k" "fallback" .Values }}`:              "fallback",
+		`{{ dig "nullSub" "k" "fallback" .Values }}`:                "fallback",
+		`{{ dig "k" "fallback" nil }}`:                              "fallback",
+		`{{ dig "k" "fallback" .Values.missing }}`:                  "fallback",
+		`{{ dig "strMap" "foo" "fallback" .Values }}`:               "bar",
+		`{{ dig "strMap" "missing" "fallback" .Values }}`:           "fallback",
+		`{{ split "/" "alpha/beta" | dig "_1" "fallback" }}`:        "beta",
+		`{{ dig "customStr" "x" "fallback" .Values }}`:              "y",
+		`{{ dig "typedMaps" "sub" "inner" "fallback" .Values }}`:    "found",
+		`{{ dig "customKeyMap" "present" "fallback" .Values }}`:     "ok",
+		`{{ dig "customKeyMap" "missing" "fallback" .Values }}`:     "fallback",
+		`{{ dig "zeroVal" "fallback" .Values }}`:                    "0",
+		`{{ dig "falseVal" "fallback" .Values }}`:                   "false",
+	}
+
+	for tpl, expect := range tests {
+		if err := runtv(tpl, expect, data); err != nil {
+			t.Errorf("%s: %v", tpl, err)
+		}
+	}
+
+	// Explicit nil at the leaf key should be returned as nil, not replaced by the default.
+	got, err := dig("Values", "nullSub", "fallback", data)
+	assert.NoError(t, err)
+	assert.Nil(t, got)
+
+	got, err = dig("Values", "customKeyMap", "nullVal", "fallback", data)
+	assert.NoError(t, err)
+	assert.Nil(t, got)
+}
+
+func TestDigErrors(t *testing.T) {
+	var nilIntPtr *int
+	var nilIntMapPtr *map[int]string
+	n := 42
+
+	cases := []struct {
+		name string
+		args []interface{}
+		want string
+	}{
+		{
+			name: "too few arguments",
+			args: []interface{}{"a", "default"},
+			want: "dig needs at least three arguments",
+		},
+		{
+			name: "non-string key",
+			args: []interface{}{123, "default", map[string]interface{}{"a": 1}},
+			want: "dig key 1 must be a string",
+		},
+		{
+			name: "non-map top level",
+			args: []interface{}{"a", "default", 123},
+			want: "cannot dig into int",
+		},
+		{
+			name: "non-map intermediate",
+			args: []interface{}{"a", "b", "default", map[string]interface{}{"a": "scalar"}},
+			want: "cannot dig into string",
+		},
+		{
+			name: "pointer to non-map",
+			args: []interface{}{"a", "default", &n},
+			want: "cannot dig into *int",
+		},
+		{
+			name: "nil pointer to non-map",
+			args: []interface{}{"a", "default", nilIntPtr},
+			want: "cannot dig into *int",
+		},
+		{
+			name: "non-string map keys",
+			args: []interface{}{"a", "default", map[int]string{1: "x"}},
+			want: "map keys must be strings",
+		},
+		{
+			name: "nil pointer to non-string map",
+			args: []interface{}{"a", "default", nilIntMapPtr},
+			want: "cannot dig into *map[int]string: map keys must be strings",
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			assert.NotPanics(t, func() {
+				_, err := dig(tc.args...)
+				assert.ErrorContains(t, err, tc.want)
+			})
+		})
+	}
+
+	_, err := runRaw(`{{ dig "a" "b" "default" (dict "a" "scalar") }}`, nil)
+	assert.ErrorContains(t, err, "cannot dig into string")
+}

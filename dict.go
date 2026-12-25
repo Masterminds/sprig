@@ -1,6 +1,10 @@
 package sprig
 
 import (
+	"errors"
+	"fmt"
+	"reflect"
+
 	"dario.cat/mergo"
 	"github.com/mitchellh/copystructure"
 )
@@ -147,28 +151,90 @@ func mustDeepCopy(i interface{}) (interface{}, error) {
 	return copystructure.Copy(i)
 }
 
+var mapStringInterfaceType = reflect.TypeOf((map[string]interface{})(nil))
+
 func dig(ps ...interface{}) (interface{}, error) {
 	if len(ps) < 3 {
-		panic("dig needs at least three arguments")
+		return nil, errors.New("dig needs at least three arguments")
 	}
-	dict := ps[len(ps)-1].(map[string]interface{})
+	dict := ps[len(ps)-1]
 	def := ps[len(ps)-2]
 	ks := make([]string, len(ps)-2)
 	for i := 0; i < len(ks); i++ {
-		ks[i] = ps[i].(string)
+		k, ok := ps[i].(string)
+		if !ok {
+			return nil, fmt.Errorf("dig key %d must be a string, got %T", i+1, ps[i])
+		}
+		ks[i] = k
 	}
 
 	return digFromDict(dict, def, ks)
 }
 
-func digFromDict(dict map[string]interface{}, d interface{}, ks []string) (interface{}, error) {
-	k, ns := ks[0], ks[1:len(ks)]
-	step, has := dict[k]
-	if !has {
-		return d, nil
+func digFromDict(dict interface{}, d interface{}, ks []string) (interface{}, error) {
+	cur := dict
+	for _, k := range ks {
+		step, has, err := digLookup(cur, k)
+		if err != nil {
+			return nil, err
+		}
+		if !has {
+			return d, nil
+		}
+		cur = step
 	}
-	if len(ns) == 0 {
-		return step, nil
+	return cur, nil
+}
+
+func digLookup(dict interface{}, key string) (interface{}, bool, error) {
+	if dict == nil {
+		return nil, false, nil
 	}
-	return digFromDict(step.(map[string]interface{}), d, ns)
+	if m, ok := dict.(map[string]interface{}); ok {
+		v, has := m[key]
+		return v, has, nil
+	}
+
+	rv := reflect.ValueOf(dict)
+	for rv.Kind() == reflect.Ptr {
+		if rv.IsNil() {
+			t := rv.Type().Elem()
+			for t.Kind() == reflect.Ptr {
+				t = t.Elem()
+			}
+			if t.Kind() != reflect.Map {
+				return nil, false, fmt.Errorf("cannot dig into %T", dict)
+			}
+			if t.Key().Kind() != reflect.String {
+				return nil, false, fmt.Errorf("cannot dig into %T: map keys must be strings", dict)
+			}
+			return nil, false, nil
+		}
+		rv = rv.Elem()
+	}
+
+	if rv.Kind() != reflect.Map {
+		return nil, false, fmt.Errorf("cannot dig into %T", dict)
+	}
+	if rv.Type().Key().Kind() != reflect.String {
+		return nil, false, fmt.Errorf("cannot dig into %T: map keys must be strings", dict)
+	}
+	if rv.Type().AssignableTo(mapStringInterfaceType) {
+		m := rv.Convert(mapStringInterfaceType).Interface().(map[string]interface{})
+		v, has := m[key]
+		return v, has, nil
+	}
+	if rv.IsNil() {
+		return nil, false, nil
+	}
+
+	kv := reflect.ValueOf(key)
+	if rv.Type().Key() != kv.Type() {
+		kv = kv.Convert(rv.Type().Key())
+	}
+	mv := rv.MapIndex(kv)
+	if !mv.IsValid() {
+		return nil, false, nil
+	}
+	return mv.Interface(), true, nil
 }
