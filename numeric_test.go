@@ -35,6 +35,36 @@ func TestUntilStep(t *testing.T) {
 	}
 
 }
+func TestUntilStepOverflow(t *testing.T) {
+	maxInt := int(^uint(0) >> 1)
+	minInt := -maxInt - 1
+	tests := []struct {
+		name              string
+		start, stop, step int
+		want              []int
+	}{
+		{"positive wrap", 2, 3, maxInt, []int{2}},
+		{"negative wrap", -2, -3, -maxInt, []int{-2}},
+		{"near maximum", maxInt - 2, maxInt, 1, []int{maxInt - 2, maxInt - 1}},
+		{"near minimum", minInt + 2, minInt, -1, []int{minInt + 2, minInt + 1}},
+		{"positive overshoot", 0, 3, maxInt, []int{0}},
+		{"negative overshoot", 0, -3, minInt, []int{0}},
+		{"ascending", 3, 6, 2, []int{3, 5}},
+		{"descending", 3, 0, -2, []int{3, 1}},
+		{"wrong direction", 3, 0, 1, []int{}},
+		{"zero step", 3, 5, 0, []int{}},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			assert.Equal(t, tc.want, untilStep(tc.start, tc.stop, tc.step))
+			tpl := fmt.Sprintf("{{untilStep %d %d %d}}", tc.start, tc.stop, tc.step)
+			if err := runt(tpl, fmt.Sprint(tc.want)); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+}
+
 func TestBiggest(t *testing.T) {
 	tpl := `{{ biggest 1 2 3 345 5 6 7}}`
 	if err := runt(tpl, `345`); err != nil {
