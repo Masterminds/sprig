@@ -6,8 +6,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/spf13/cast"
 	"github.com/shopspring/decimal"
+	"github.com/spf13/cast"
 )
 
 // toFloat64 converts 64-bit floats
@@ -81,6 +81,9 @@ func untilStep(start, stop, step int) []int {
 		}
 		for i := start; i > stop; i += step {
 			v = append(v, i)
+			if i+step >= i {
+				break // Adding the negative step would wrap around.
+			}
 		}
 		return v
 	}
@@ -90,6 +93,9 @@ func untilStep(start, stop, step int) []int {
 	}
 	for i := start; i < stop; i += step {
 		v = append(v, i)
+		if i+step <= i {
+			break // Adding the positive step would wrap around.
+		}
 	}
 	return v
 }
