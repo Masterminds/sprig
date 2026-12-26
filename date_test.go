@@ -95,6 +95,19 @@ func TestDateInZone(t *testing.T) {
 	}
 }
 
+func TestDateInZoneWithMissingTimePointer(t *testing.T) {
+	const layout = "2006-01-02"
+	const tpl = `{{ dateInZone "2006-01-02" .Date "UTC" }}`
+
+	data := struct{ Date *time.Time }{}
+	before := time.Now().UTC().Format(layout)
+	err := runtv(tpl, before, data)
+	after := time.Now().UTC().Format(layout)
+	if err != nil && (before == after || runtv(tpl, after, data) != nil) {
+		t.Fatal(err)
+	}
+}
+
 func TestDuration(t *testing.T) {
 	tpl := "{{ duration .Secs }}"
 	if err := runtv(tpl, "1m1s", map[string]interface{}{"Secs": "61"}); err != nil {

@@ -30,7 +30,11 @@ func dateInZone(fmt string, date interface{}, zone string) string {
 	case time.Time:
 		t = date
 	case *time.Time:
-		t = *date
+		if date == nil {
+			t = time.Now()
+		} else {
+			t = *date
+		}
 	case int64:
 		t = time.Unix(date, 0)
 	case int:
