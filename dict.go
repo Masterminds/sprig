@@ -106,9 +106,13 @@ func mustMerge(dst map[string]interface{}, srcs ...map[string]interface{}) (inte
 	return dst, nil
 }
 
+// overwrite makes an empty list in the source clear the list in the destination.
+// mergo v1.0 does this by default, since v1.1.0 it has to be asked to.
+var overwrite = []func(*mergo.Config){mergo.WithOverride, mergo.WithOverrideEmptySlice}
+
 func mergeOverwrite(dst map[string]interface{}, srcs ...map[string]interface{}) interface{} {
 	for _, src := range srcs {
-		if err := mergo.MergeWithOverwrite(&dst, src); err != nil {
+		if err := mergo.Merge(&dst, src, overwrite...); err != nil {
 			// Swallow errors inside of a template.
 			return ""
 		}
@@ -118,7 +122,7 @@ func mergeOverwrite(dst map[string]interface{}, srcs ...map[string]interface{}) 
 
 func mustMergeOverwrite(dst map[string]interface{}, srcs ...map[string]interface{}) (interface{}, error) {
 	for _, src := range srcs {
-		if err := mergo.MergeWithOverwrite(&dst, src); err != nil {
+		if err := mergo.Merge(&dst, src, overwrite...); err != nil {
 			return nil, err
 		}
 	}
