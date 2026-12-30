@@ -253,6 +253,15 @@ func TestMergeOverwrite(t *testing.T) {
 	assert.Equal(t, expected, dict["dst"])
 }
 
+func TestMergeOverwriteEmptyList(t *testing.T) {
+	for _, fn := range []string{"mergeOverwrite", "mustMergeOverwrite"} {
+		tpl := `{{ ` + fn + ` (dict "a" (list 1) "b" (list 2)) (dict "a" (list)) | toJson }}`
+		if err := runt(tpl, `{"a":[],"b":[2]}`); err != nil {
+			t.Errorf("%s: %s", fn, err)
+		}
+	}
+}
+
 func TestValues(t *testing.T) {
 	tests := map[string]string{
 		`{{- $d := dict "a" 1 "b" 2 }}{{ values $d | sortAlpha | join "," }}`:       "1,2",
